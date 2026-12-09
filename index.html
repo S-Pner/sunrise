@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>일출서버 합격자 발표</title>
+<meta name="description" content="방송 화면에 띄우는 합격자 발표 페이지. 다음 버튼을 누르면 단계별로 합격자 프로필이 동그란 사진과 이름으로 나타나고, 핀볼 명단 복사와 마블 룰렛 열기, 히든넘버 조회를 할 수 있다. 관리자 화면에서 명단을 고친다. 새벽 하늘 색의 어두운 무대 화면.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+/* VOICE: 방송 무대 — 한 장면에 한 가지, 크게.
+   IDEA: 산 정상에서 해 뜨기 직전의 하늘을 배경으로 한 발표 무대.
+   PICTURE: 동그란 프로필 사진이 차례로 떠오르는 격자.
+   COLOUR/TYPE: 밤하늘 #1A1630 → 새벽 주황, 해 #F08A4B, 금 #FFC46B. Black Han Sans 제목 + Noto Sans KR.
+   LAYOUT: 위 띠(단계) · 가운데 무대 · 아래 띠(이전/다음). 관리자는 #admin 한 열. */
+:root{color-scheme:dark;--sky:#1A1630;--sky2:#2B2152;--dawn:#B4553A;--sun:#F08A4B;--gold:#FFC46B;--ink:#F6EFE4;--mut:#B9B0CC;--line:rgba(255,255,255,.14);--card:rgba(255,255,255,.06);--ok:#7ED3A4;--bad:#FF8C7A}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.55 'Noto Sans KR','Malgun Gothic',sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:400;margin:0;line-height:1.05;text-wrap:balance}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.stage{min-height:100vh;display:grid;grid-template-rows:auto 1fr auto;background:radial-gradient(120% 70% at 50% 120%,#E07A43 0%,#9C4A4A 22%,#3B2A63 48%,var(--sky) 75%)}
+.top,.bot{display:flex;align-items:center;gap:12px;padding:14px max(4vw,16px);flex-wrap:wrap}
+.top .t{font-weight:700;color:var(--gold)}
+.dots{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--sun)}.dots i.done{background:var(--gold);opacity:.6}
+.lnk{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--mut);font-size:13px;min-height:36px}
+.main{padding:8px max(4vw,16px) 20px;display:grid;align-content:center;gap:22px;justify-items:center;text-align:center}
+.kick{color:var(--gold);font-weight:700;font-size:18px;margin:0}
+.main h2{font-size:clamp(34px,5vw,60px)}
+.sub{color:var(--mut);margin:0;font-size:17px}
+.bot{justify-content:space-between}
+.nav{min-height:52px;min-width:120px;border-radius:14px;border:0;font-weight:900;font-size:18px;padding:0 22px}
+.prev{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.next{background:var(--sun);color:#2A1408}
+.nav:disabled{opacity:.35;cursor:default}
+.where{color:var(--mut);font-size:14px}
+.go{min-height:64px;padding:0 40px;border:0;border-radius:18px;background:var(--sun);color:#2A1408;font-weight:900;font-size:24px;box-shadow:0 0 60px rgba(240,138,75,.5)}
+.sunball{width:min(36vw,220px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,#FFE0A3,var(--gold) 45%,var(--sun));box-shadow:0 0 120px 30px rgba(255,196,107,.35)}
+.grid{display:flex;flex-wrap:wrap;justify-content:center;gap:18px 12px;width:min(1240px,100%)}
+.grid>.pf{width:var(--s,124px)}
+.grid.lg{--s:168px}
+.pf{margin:0;display:grid;justify-items:center;gap:8px;animation:pop .5s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i,0) * 45ms)}
+.av{position:relative;width:min(100%,var(--a,104px));aspect-ratio:1;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#4B3C7A,#2B2152);display:grid;place-items:center;box-shadow:0 0 0 3px var(--gold),0 8px 24px rgba(0,0,0,.35)}
+.lg .av{--a:140px}
+.av span{font-family:'Black Han Sans',sans-serif;font-size:40px;color:var(--gold)}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pf figcaption{font-weight:700;font-size:16px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf small{display:block;color:var(--mut);font-size:13px;font-weight:500}
+.rk{position:absolute;left:6px;top:0;z-index:1;background:var(--sun);color:#2A1408;font-weight:900;font-size:13px;min-width:28px;height:28px;border-radius:14px;display:grid;place-items:center;padding:0 6px}
+.avw{position:relative;width:100%;display:grid;justify-items:center}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.8)}}
+@media (prefers-reduced-motion:reduce){.pf{animation:none}}
+.panel{width:min(1000px,100%);background:rgba(20,16,38,.7);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:12px;text-align:left}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:34vh;overflow:auto}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:15px;white-space:nowrap}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 18px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;color:var(--ink)}
+.btn.hot{background:var(--sun);color:#2A1408;border:0}
+.btn.gold{background:var(--gold);color:#2A1408;border:0}
+textarea,input[type=number],input[type=text]{background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;width:100%}
+textarea{min-height:70px;resize:vertical}
+.lab{font-weight:700;font-size:14px;color:var(--gold)}
+.hint{color:var(--mut);font-size:13px;margin:0}
+.num{font-size:clamp(28px,4vw,40px);text-align:center;width:180px!important;font-family:'Black Han Sans',sans-serif}
+.msg{font-size:18px;font-weight:700;min-height:28px}
+.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
+.sum{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 18px}
+.sum b{display:block;font-family:'Black Han Sans',sans-serif;font-weight:400;font-size:32px;color:var(--gold)}
+.badge{display:inline-block;background:var(--gold);color:#2A1408;border-radius:999px;font-size:12px;font-weight:900;padding:2px 10px;vertical-align:middle}
+/* admin */
+.admin{max-width:1000px;margin:0 auto;padding:24px max(4vw,16px) 60px;display:grid;gap:18px}
+.admin h1{font-size:36px}
+.box{background:#231C40;border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:10px}
+.box h2{font-size:22px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-size:12px}
+td.r{text-align:right;white-space:nowrap}
+tr.off td{opacity:.45;text-decoration:line-through}
+tr.off td:first-child{text-decoration:none;opacity:1}
+mark{background:var(--gold);color:#2A1408;border-radius:3px;padding:0 2px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.sw{width:22px;height:22px;accent-color:var(--sun)}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:9}
+.dlg.on{display:grid}
+.dlg div{background:#231C40;border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:12px;max-width:360px}
+@media (max-width:600px){.grid{--s:96px}.av{--a:80px}.lg .av{--a:100px}.nav{min-width:90px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="dlg" id="dlg"><div><p id="dlgT" style="margin:0"></p><div class="row"><button class="btn hot" id="dlgY">초기화</button><button class="btn" id="dlgN">취소</button></div></div></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PER = 25, ROULETTE = 'https://lazygyu.github.io/roulette/';
+// 기본 게시글: 제3회 일출서버 모집글 (관리자 화면에서 바꿀 수 있음)
+const DEF = {station:'hwt1014', post:'214277179', at:0, gam:'', wonder:'', upN:50, opN:6, cap:130, ngOff:[], pinWin:'', ngWin:'', hidden:[]};
+const LK = 'sunrise-announce-v3', SK = 'sunrise-snapshot-v3';
+const LISTS = ['station', 'post', 'gam', 'wonder', 'upN', 'ngOff', 'opN', 'cap'];
+let S = {...DEF};
+try { Object.assign(S, JSON.parse(localStorage.getItem(LK) || '{}')); } catch(e){}
+const OWNER = true;
+// ---------- 실시간 동기화 ----------
+// 설정·발표 기록(S)과 불러온 댓글(DATA)을 공용 DB에 저장 → 같은 주소를 연 모든 화면이 1초 안에 똑같아짐
+const DB = 'https://sunrise-4fd1d-default-rtdb.asia-southeast1.firebasedatabase.app/ilchul';
+const ME = Math.random().toString(36).slice(2, 10);
+let syncOk = false, pushT = 0;
+// keepalive는 64KB까지만 되므로 작은 설정에만 사용 (댓글 묶음은 커서 일반 전송)
+const put = (path, val) => { const body = JSON.stringify(val);
+  return fetch(`${DB}/${path}.json`, {method:'PUT', body, keepalive: body.length < 60000}).then(r => { if(!r.ok) throw 0; }).catch(() => setSync(false)); };
+const save = () => { try { localStorage.setItem(LK, JSON.stringify(S)); } catch(e){}
+  clearTimeout(pushT); pushT = setTimeout(() => put('s', {...S, _by:ME, _t:Date.now()}), 300); };
+const pushData = () => put('d', {...DATA, _by:ME});
+
+// ---------- 댓글 불러오기 (SOOP에서 바로) ----------
+// 불러온 댓글은 이 브라우저에 고정 저장 → 새로고침해도 업순이 바뀌지 않음. '다시 불러오기'를 눌러야만 바뀜.
+let DATA = {comments:[]};
+try { const snap = JSON.parse(localStorage.getItem(SK) || 'null'); if(snap && snap.post === S.post && snap.station === S.station) DATA = snap; } catch(e){}
+const SNAME = [/방송국\s*이름\s*[:：]?\s*([^\n]*)/, /^\s*이름\s*[:：]\s*([^\n]*)/m];
+const snameOf = t => { for(const r of SNAME){ const m = t.match(r); if(m && m[1].trim() && !/같이|일출|각오|보고\s*싶/.test(m[1])) return m[1].trim(); } return ''; };
+const unesc = s => String(s).replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const norm = s => String(s || '').toLowerCase().replace(/#[a-z]{2}\d+$/i, '').replace(/[^0-9a-z\u3131-\u318e\uac00-\ud7a3]/g, '');
+// 표시 이름: 댓글의 '방송국 이름'(괄호·뉴걸 제거)이 닉네임과 다르면 방송국 이름
+const cleanS = s => String(s || '').replace(/[(\[{（【][^)\]}）】]*[)\]}）】]/g, ' ').replace(/뉴\s*걸/g, ' ').replace(/^[\s:：\-·|]+|[\s:：\-·|]+$/g, '').replace(/\s+/g, ' ').trim();
+function displayName(nick, sname){
+  const c = cleanS(sname); if(!c || c.length > 20) return nick;
+  const a = norm(nick), b = norm(c);
+  if(!b || a === b || (b.length >= 2 && a.includes(b)) || (a.length >= 2 && b.includes(a))) return nick;
+  return c;
+}
+let loading = false, loadMsg = '';
+async function loadComments(){
+  loading = true; loadMsg = '댓글을 불러오는 중…'; render();
+  try {
+    const all = new Map();
+    for(let p = 1; p < 200; p++){
+      const r = await fetch(`https://api-channel.sooplive.com/v1.3/channel/${encodeURIComponent(S.station)}/post/${encodeURIComponent(S.post)}/comment?orderBy=reg_date&cCommentNo=0&page=${p}`);
+      if(!r.ok) throw new Error('응답 ' + r.status);
+      const j = await r.json();
+      if(!j.data || !j.data.length) break;
+      j.data.forEach(x => all.set(x.pCommentNo, x));
+      loadMsg = `댓글 ${all.size}개 불러옴…`; const m = $('loadMsg'); if(m) m.textContent = loadMsg;
+    }
+    const comments = [...all.values()]
+      .sort((a,b) => String(a.regDate).localeCompare(String(b.regDate)) || a.pCommentNo - b.pCommentNo)
+      .map((x,i) => { const raw = String(x.comment || ''), sname = unesc(snameOf(raw)), snick = String(x.userNick || '');
+        return {no:i+1, nick:displayName(snick, sname), snick, sname, id:String(x.userId || ''), like:+x.likeCnt || 0,
+          img: /^https:\/\//.test(x.profileImage || '') ? x.profileImage : '', date:String(x.regDate || ''), text:unesc(raw.replace(/\s+/g, ' ').trim())}; });
+    if(!comments.length) throw new Error('댓글이 0개입니다');
+    const now = new Date();
+    DATA = {station:S.station, post:S.post, fetched:now.toISOString(), fetchedKst:now.toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit'}), comments};
+    try { localStorage.setItem(SK, JSON.stringify(DATA)); } catch(e){}
+    pushData(); index(); loadMsg = '';
+  } catch(e){ loadMsg = '불러오기 실패 (' + e.message + '). 인터넷 연결과 게시글 주소를 확인하고 다시 눌러 주세요.'; }
+  loading = false; render();
+}
+
+// ---------- 계산 ----------
+const names = s => String(s || '').split(/[,\n]/).map(v => v.trim()).filter(Boolean);
+let people = [], look = new Map(), lookN = new Map();
+const addK = (m, k, x) => { if(k && !m.has(k)) m.set(k, x); };
+function index(){
+  people = []; const first = {};
+  DATA.comments.forEach(c => { if(!(c.id in first)){ first[c.id] = c.no; people.push(c); } });
+  look = new Map(); lookN = new Map();
+  people.forEach(x => addK(look, x.id.toLowerCase(), x));
+  people.forEach(x => [x.nick, x.snick, x.sname].forEach(v => { addK(look, String(v || '').trim().toLowerCase(), x); addK(lookN, norm(v), x); }));
+}
+index();
+// 이름 찾기: 아이디 → 표시 이름·SOOP 닉네임·방송국 이름 → 특수문자를 뺀 이름 순서로
+// 그래도 없으면 앞부분만 써도 찾기 (김땃쥐 → 김땃쥐060, 설설설 → 설설설=333). 여러 명이 겹치면 찾지 않고 알려 줌.
+const prefixOf = raw => { const q = norm(raw); if(q.length < 2) return []; return people.filter(x => [x.nick, x.snick, x.sname].some(v => norm(v).startsWith(q))); };
+const find = raw => look.get(raw.trim().toLowerCase()) || lookN.get(norm(raw)) || (prefixOf(raw).length === 1 ? prefixOf(raw)[0] : null);
+const resolve = raw => { const x = find(raw); if(x) return {nick:x.nick, id:x.id, img:x.img, x}; const amb = prefixOf(raw); return {nick:raw, id:null, img:'', x:null, amb: amb.length > 1 ? amb : null}; };
+const keyOf = p => p.id ? 'id:' + p.id : 'nm:' + p.nick.toLowerCase();
+const isNg = x => x.text.includes('뉴걸');
+let C;
+function compute(){
+  const sel = new Map();
+  const take = (stage, list) => { const out = []; list.forEach(p => { const k = keyOf(p); if(sel.has(k)) return; sel.set(k, stage); out.push(p); }); return out; };
+  // 프리패스: 신청 댓글이 없는 사람은 제외
+  const gam = take('감컴퍼니', names(S.gam).map(resolve).filter(p => p.x));
+  const wd = take('원더독', names(S.wonder).map(resolve).filter(p => p.x));
+  const n = Math.max(0, parseInt(S.upN) || 0);
+  const rank = people.filter(x => !sel.has('id:' + x.id)).sort((a,b) => b.like - a.like || a.no - b.no);
+  const up = take('업순', rank.slice(0, n).map((x,i) => ({nick:x.nick, id:x.id, img:x.img, x, rank:i+1})));
+  const pinPool = rank.slice(n).sort((a,b) => a.no - b.no);
+  const pinW = take('핀볼', names(S.pinWin).map(resolve));
+  const off = new Set(S.ngOff || []);
+  const ngAll = pinPool.filter(isNg);
+  const ngPool = ngAll.filter(x => !off.has(x.id) && !sel.has('id:' + x.id));
+  const ngW = take('뉴걸 핀볼', names(S.ngWin).map(resolve));
+  const hd = take('히든넘버', (S.hidden || []).map(h => resolve(h.id)).map((p,i) => ({...p, no:S.hidden[i].no})));
+  const cap = parseInt(S.cap) || 130, opN = Math.max(0, parseInt(S.opN) || 0), remain = Math.max(0, cap - sel.size);
+  return {cap, opN, remain, hw: remain - opN, gam, sel, wd, up, pinPool, pinW, ngAll, ngPool, ngW, hd, n, total: sel.size};
+}
+
+// ---------- 그리기 ----------
+const av = (p, i, extra='') => `<figure class="pf" style="--i:${i}"><div class="avw">${extra}<div class="av"><span>${esc([...p.nick][0] || '?')}</span>${p.img ? `<img src="${esc(p.img)}" alt="" onerror="this.remove()">` : ''}</div></div><figcaption>${esc(p.nick)}${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</figcaption></figure>`;
+const grid = (list, lg, fn) => list.length ? `<div class="grid${lg ? ' lg' : ''}">${list.map((p,i) => fn ? fn(p,i) : av(p,i)).join('')}</div>` : '<p class="sub">아직 없습니다.</p>';
+// 마블 룰렛 순위표를 더블클릭하면 'Rank / Name / Winner' 표(탭 구분)가 복사됨 → 붙여 넣으면 ☆ 당첨자만 골라 쉼표로 바꿈
+function fromRoulette(text){
+  if(text.indexOf(String.fromCharCode(9)) < 0 || !/rank\s*\t\s*name/i.test(text)) return null;
+  const rows = text.split(/\r?\n/).map(l => l.split(String.fromCharCode(9))).filter(c => c.length >= 2 && !/^rank$/i.test(c[0].trim()));
+  return rows.filter(c => (c[2] || '').indexOf('\u2606') >= 0).map(c => c[1].trim()).filter(Boolean).join(',');
+}
+const winInput = t => { const r = fromRoulette(t.value); if(r !== null){ t.value = r; } S[t.dataset.f] = t.value; save(); };
+const clean = s => s.replace(/,/g,'，').replace(/\//g,'／').replace(/\*/g,'＊').replace(/\s+/g,' ').trim();
+const rUrl = list => ROULETTE + '?names=' + encodeURIComponent(list.map(x => clean(x.nick)).join(','));
+
+function steps(){
+  const s = [{k:'intro'}, {k:'gam'}, {k:'wd'}];
+  const pages = Math.max(1, Math.ceil(C.up.length / PER));
+  for(let p = 0; p < pages; p++) s.push({k:'up', p, pages});
+  s.push({k:'pin'}, {k:'ng'}, {k:'hd'}, {k:'end'});
+  return s;
+}
+let st = 0;
+function drawPin(title, pool, winners, field, note){
+  return `<p class="kick">${title}</p><h2>${pool.length}명 중 추첨</h2>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between"><span class="lab">${note}</span>
+      ${OWNER ? `<div class="row"><button class="btn" data-copy="${field}">쉼표로 복사</button><a class="btn hot" href="${esc(rUrl(pool))}" target="_blank" rel="noopener">마블 룰렛 열기 ↗</a></div>` : ''}</div>
+    <div class="chips">${pool.map(x => `<span class="chip">${esc(x.nick)}</span>`).join('') || '<span class="hint">명단이 비었습니다.</span>'}</div>
+    <label class="lab" for="w_${field}">당첨자 · 룰렛 오른쪽 순위표를 <b>더블클릭</b>해서 복사한 뒤 여기에 붙여 넣으면 ☆ 당첨자만 들어갑니다 (직접 쳐도 됨)</label>
+    ${OWNER ? `<textarea id="w_${field}" data-f="${field}">${esc(S[field])}</textarea>
+    <div class="row"><button class="btn gold" data-reveal>당첨자 공개</button><span class="hint">누르면 아래에 프로필로 나옵니다.</span></div>` : ''}
+  </div>
+  ${grid(winners, true)}`;
+}
+function drawStage(){
+  const s = steps(); const lim = OWNER ? s.length - 1 : Math.min(s.length - 1, S.at || 0); st = Math.min(st, lim); const cur = s[st];
+  let h = '';
+  if(cur.k === 'intro') h = `<div class="sunball"></div><p class="kick">제3회 일출서버</p><h2>합격자 발표</h2>` + (loading ? `<p class="sub" id="loadMsg" style="color:var(--gold);font-weight:700">${esc(loadMsg)}</p>`
+    : !DATA.comments.length ? `<p class="sub">${loadMsg ? `<span class="bad">${esc(loadMsg)}</span>` : '댓글을 막은 뒤 아래 버튼을 누르면 그 순간의 신청 댓글과 좋아요로 진행합니다.'}</p><button class="go" id="load">신청 댓글 불러오기</button>`
+    : `<p class="sub">${esc(DATA.fetchedKst)} 기준 · 신청 ${people.length}명 ${loadMsg ? `<br><span class="bad">${esc(loadMsg)}</span>` : ''}</p><button class="go" id="start">합격자 발표 시작</button><button class="lnk" id="reload">댓글 다시 불러오기</button>`);
+  if(cur.k === 'gam') h = `<p class="kick">첫 번째 합격자</p><h2>감컴퍼니 프리패스 ${C.gam.length}명</h2>${grid(C.gam, true)}`;
+  if(cur.k === 'wd') h = `<p class="kick">두 번째 합격자</p><h2>원더독 프리패스 ${C.wd.length}명</h2>${grid(C.wd, true)}`;
+  if(cur.k === 'up'){ const list = C.up.slice(cur.p * PER, (cur.p + 1) * PER);
+    h = `<p class="kick">세 번째 합격자${cur.pages > 1 ? ` · ${cur.p + 1}/${cur.pages}` : ''}</p><h2>업순 ${C.up.length}명</h2>${grid(list, false, (p,i) => av(p, i, `<b class="rk">${p.rank}</b>`))}`; }
+  if(cur.k === 'pin') h = drawPin('네 번째 · 핀볼', C.pinPool, C.pinW, 'pinWin', '감컴·원더독·업순 합격자를 뺀 명단');
+  if(cur.k === 'ng') h = drawPin('다섯 번째 · 뉴걸 핀볼', C.ngPool, C.ngW, 'ngWin', '댓글에 ‘뉴걸’을 쓴 사람 (관리자가 뺀 사람·핀볼 당첨자 제외)');
+  if(cur.k === 'hd') h = `<p class="kick">여섯 번째</p><h2>히든넘버</h2>
+    ${OWNER ? '<div class="row" style="justify-content:center"><input class="num" id="hnum" type="number" min="1" placeholder="번호"><button class="btn hot" id="hgo">확인</button></div>' : ''}
+    <p class="msg" id="hmsg" aria-live="polite"></p><div id="hhit"></div>
+    ${grid(C.hd.map(p => ({...p, sub: p.no + '번'})), true)}`;
+  if(cur.k === 'end') h = `<div class="sunball" style="width:min(28vw,150px)"></div><p class="kick">오늘 발표는 여기까지 · 황원태·운영자 프리패스는 일요일에</p><h2>남은 ${C.remain}자리를 포함한<br>전체 합격자는 일요일 게시물로 발표합니다</h2>
+    <div class="sum"><div><b>${C.gam.length}</b>감컴퍼니</div><div><b>${C.wd.length}</b>원더독</div><div><b>${C.up.length}</b>업순</div><div><b>${C.pinW.length}</b>핀볼</div><div><b>${C.ngW.length}</b>뉴걸 핀볼</div><div><b>${C.hd.length}</b>히든넘버</div><div><b>${C.total}</b>지금까지 합격</div></div>`;
+  const label = {intro:'시작', gam:'감컴퍼니', wd:'원더독', up:'업순', pin:'핀볼', ng:'뉴걸 핀볼', hd:'히든넘버', end:'마무리'}[cur.k];
+  $('app').innerHTML = `<div class="stage"><div class="top"><span class="t">제3회 일출서버 합격자 발표</span>${DATA.comments.length ? `<span class="badge">${esc(DATA.fetchedKst)} 기준</span>` : ''}<div class="dots">${s.map((_,i) => `<i class="${i === st ? 'on' : i < st ? 'done' : ''}"></i>`).join('')}</div>${OWNER ? '<button class="lnk" id="toAdmin">관리자</button>' : ''}</div>
+  <div class="main">${h}</div>
+  <div class="bot"><button class="nav prev" id="prev" ${st === 0 ? 'disabled' : ''}>← 이전</button><span class="where">${st + 1} / ${s.length} · ${label}</span><button class="nav next" id="next" ${st >= lim ? 'disabled' : ''}>다음 →</button></div></div>`;
+  bindStage(cur);
+}
+function bindStage(cur){
+  $('prev').onclick = () => go(-1); $('next').onclick = () => go(1);
+  if($('toAdmin')) $('toAdmin').onclick = () => { location.hash = 'admin'; };
+  if($('start')) $('start').onclick = () => go(1);
+  if($('load')) $('load').onclick = () => loadComments();
+  if($('reload')) $('reload').onclick = askReload;
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    const pool = b.dataset.copy === 'pinWin' ? C.pinPool : C.ngPool;
+    const t = pool.map(x => clean(x.nick)).join(',');
+    try { await navigator.clipboard.writeText(t); b.textContent = '복사됨'; } catch(e){ b.textContent = '복사 실패'; }
+    setTimeout(() => b.textContent = '쉼표로 복사', 1500);
+  });
+  document.querySelectorAll('textarea[data-f]').forEach(t => t.oninput = () => winInput(t));
+  document.querySelectorAll('textarea[data-f]').forEach(t => t.onblur = () => setTimeout(render, 0));
+  document.querySelectorAll('[data-reveal]').forEach(b => b.onclick = () => { document.activeElement?.blur(); setTimeout(render, 0); });
+  if(cur.k === 'hd'){
+    const look1 = () => {
+      const v = parseInt($('hnum').value); $('hhit').innerHTML = '';
+      const c = DATA.comments.find(x => x.no === v);
+      if(!c){ $('hmsg').className = 'msg bad'; $('hmsg').textContent = v ? `${v}번 댓글은 없습니다 (1~${DATA.comments.length})` : ''; return; }
+      const x = people.find(p => p.id === c.id); const stg = C.sel.get('id:' + x.id);
+      $('hhit').innerHTML = grid([{nick:x.nick, id:x.id, img:x.img, sub: v + '번 댓글'}], true);
+      if(stg){ $('hmsg').className = 'msg bad'; $('hmsg').textContent = `이미 ${stg} 합격자입니다. 다음 번호로!`; return; }
+      $('hmsg').className = 'msg ok'; $('hmsg').innerHTML = `${esc(x.nick)} <button class="btn gold" id="hok">히든넘버 합격 확정</button>`;
+      $('hok').onclick = () => { S.hidden = [...(S.hidden || []), {no:v, id:x.id}]; save(); render(); };
+    };
+    if(!OWNER) return;
+    $('hgo').onclick = look1; $('hnum').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); look1(); } };
+  }
+}
+function go(d){
+  const n = steps().length, lim = OWNER ? n - 1 : Math.min(n - 1, S.at || 0);
+  st = Math.max(0, Math.min(lim, st + d));
+  if(OWNER && st > (S.at || 0)){ S.at = st; save(); }   // 발표자가 처음 연 단계까지 시청자에게 공개
+  drawStage(); window.scrollTo(0,0);
+}
+document.addEventListener('keydown', e => {
+  if(location.hash === '#admin' || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  if(e.key === 'ArrowRight' || e.key === 'PageDown') go(1);
+  if(e.key === 'ArrowLeft' || e.key === 'PageUp') go(-1);
+});
+
+// ---------- 관리자 ----------
+function drawAdmin(){
+  const chipsFor = (field, stage) => { const seen = new Set(); return names(S[field]).map(raw => { const p = resolve(raw);
+    if(p.x){ const got = C.sel.get('id:' + p.id); if(seen.has(p.id) || got !== stage) return `<span class="chip">${esc(raw)} · ${seen.has(p.id) ? '중복' : '이미 ' + got} · 다시 세지 않음</span>`; seen.add(p.id); }
+    return p.x ? `<span class="chip ok">${esc(raw)}${norm(raw) === norm(p.nick) && raw.trim() === p.nick ? '' : ' → ' + esc(p.nick)}</span>` : (p.amb ? `<span class="chip" style="border-color:var(--gold);color:var(--gold)">${esc(raw)} · 여러 명과 겹침(${p.amb.slice(0,4).map(x => esc(x.nick)).join(', ')}) · 더 정확히 적어 주세요</span>` : `<span class="chip bad">${esc(raw)} · 신청 안 함 · 제외</span>`); }).join(''); };
+  const renamed = people.filter(x => x.snick && x.snick !== x.nick);
+  const off = new Set(S.ngOff || []);
+  const hl = t => esc(t).replace(/뉴걸/g, '<mark>뉴걸</mark>');
+  $('app').innerHTML = `<div class="admin">
+  <div class="row" style="justify-content:space-between"><h1>관리자</h1><button class="btn hot" id="toStage">발표 화면으로</button></div>
+  <div class="box"><h2>신청 댓글</h2>
+    <p class="hint">${DATA.comments.length ? `${esc(DATA.fetchedKst)}에 불러옴 · 댓글 ${DATA.comments.length}개 · 신청자 ${people.length}명` : '아직 불러오지 않았습니다.'} ${loadMsg ? `<b class="bad">${esc(loadMsg)}</b>` : ''}</p>
+    <label class="lab" for="a_url">모집 게시글 주소</label>
+    <div class="row"><input type="text" id="a_url" value="https://www.sooplive.com/station/${esc(S.station)}/post/${esc(S.post)}" style="flex:1"><button class="btn hot" id="a_reload">${DATA.comments.length ? '다시 불러오기' : '불러오기'}</button></div>
+    <p class="hint">불러온 댓글은 이 주소를 연 모든 화면에 똑같이 공유·고정됩니다. 새로고침해도 업순이 바뀌지 않고, 누군가 ‘다시 불러오기’를 눌러야만 새로 읽습니다.</p></div>
+  <div class="box"><h2>명단 옮기기</h2>
+    <p class="hint">※ 이제 자동 동기화되므로 보통은 필요 없습니다(비상용). 동기화가 끊겼을 때: 여기서 ‘설정 코드 복사’ → 카톡 등으로 보내서 → 그 컴퓨터의 이 칸에 붙여 넣고 ‘적용’. 감컴·원더독 명단, 업순 인원, 뉴걸 정리, 인원 설정이 옮겨집니다.</p>
+    <div class="row"><button class="btn" id="a_export">설정 코드 복사</button></div>
+    <textarea id="a_code" placeholder="받은 설정 코드를 여기에 붙여 넣기"></textarea>
+    <div class="row"><button class="btn gold" id="a_import">적용</button><span class="hint" id="a_codeMsg"></span></div></div>
+  <div class="box"><h2>인원 계산 · 황원태 프리패스 <span style="color:var(--gold)">${C.hw}자리</span></h2>
+    <div class="sum" style="justify-content:flex-start"><div><b>${C.gam.length}</b>감컴퍼니</div><div><b>${C.wd.length}</b>원더독</div><div><b>${C.up.length}</b>업순</div><div><b>${C.pinW.length + C.ngW.length + C.hd.length}</b>핀볼·뉴걸·히든</div><div><b>${C.opN}</b>운영자</div><div><b>${C.hw}</b>황원태 프리패스</div></div>
+    <div class="row"><label class="lab" for="a_cap">전체 인원</label><input type="number" id="a_cap" min="1" value="${esc(C.cap)}" style="width:100px"><label class="lab" for="a_opN">운영자 자리</label><input type="number" id="a_opN" min="0" value="${esc(C.opN)}" style="width:90px"></div>
+    <p class="hint">황원태 프리패스 = 전체 ${C.cap} − 지금까지 합격 ${C.total} − 운영자 ${C.opN}. 감컴·원더독 인원과 핀볼·뉴걸·히든 당첨이 정해질수록 자동으로 바뀝니다.</p></div>
+  <div class="box"><h2>1. 감컴퍼니 프리패스 <span class="hint">${C.gam.length}명 합격</span></h2>
+    <textarea id="a_gam" data-f="gam" placeholder="닉네임이나 아이디를 쉼표 또는 줄바꿈으로 (특수문자는 빼고 써도 됩니다)" style="min-height:90px">${esc(S.gam)}</textarea>
+    <div class="chips">${chipsFor('gam','감컴퍼니')}</div></div>
+  <div class="box"><h2>2. 원더독 프리패스 <span class="hint">${C.wd.length}명 합격</span></h2>
+    <textarea id="a_wonder" data-f="wonder" placeholder="닉네임이나 아이디를 쉼표 또는 줄바꿈으로 (특수문자는 빼고 써도 됩니다)" style="min-height:110px">${esc(S.wonder)}</textarea>
+    <div class="chips">${chipsFor('wonder','원더독')}</div>
+    <p class="hint">초록 = 신청 댓글을 찾음(→ 뒤는 발표에 나오는 이름), 빨강 = 신청 댓글이 없어 합격에서 제외, 노랑 = 앞부분이 여러 명과 겹쳐서 못 정함. 특수문자·숫자 꼬리는 빼고 앞부분만 써도 됩니다. 감컴에 이미 있는 사람은 원더독에서 다시 세지 않습니다.</p></div>
+  <div class="box"><h2>3. 업순 인원</h2><div class="row"><input type="number" id="a_upN" min="0" value="${esc(S.upN)}" style="width:120px"><span class="hint">감컴·원더독을 뺀 사람 중 좋아요 순 (같으면 먼저 단 사람)</span></div>
+    <details><summary class="hint">업순 ${C.up.length}명 확인</summary><table><tr><th>순위</th><th>닉네임</th><th>좋아요</th><th>댓글 번호</th></tr>${C.up.map(p => `<tr><td class="r">${p.rank}</td><td>${esc(p.nick)}</td><td class="r">${p.x.like}</td><td class="r">${p.x.no}</td></tr>`).join('')}</table></details></div>
+  <div class="box"><h2>4. 뉴걸 핀볼 명단 정리 <span class="hint">후보 ${C.ngAll.length}명 · 발표에 ${C.ngPool.length}명</span></h2>
+    <p class="hint">댓글에 ‘뉴걸’이 들어간 핀볼 대상입니다. 뉴걸이 아닌데 들어온 사람은 체크해서 빼세요.</p>
+    <table><tr><th>빼기</th><th>번호</th><th>닉네임</th><th>댓글</th></tr>${C.ngAll.map(x => `<tr class="${off.has(x.id) ? 'off' : ''}"><td><input type="checkbox" class="sw" data-ng="${esc(x.id)}" ${off.has(x.id) ? 'checked' : ''} aria-label="${esc(x.nick)} 빼기"></td><td class="r">${x.no}</td><td>${esc(x.nick)}</td><td>${hl(x.text)}</td></tr>`).join('') || '<tr><td colspan="4" class="hint">아직 ‘뉴걸’을 쓴 사람이 없습니다.</td></tr>'}</table></div>
+  <div class="box"><h2>5. 발표 중 기록</h2>
+    <label class="lab" for="a_pin">핀볼 당첨자</label><textarea id="a_pin" data-f="pinWin">${esc(S.pinWin)}</textarea>
+    <label class="lab" for="a_ng">뉴걸 핀볼 당첨자</label><textarea id="a_ng" data-f="ngWin">${esc(S.ngWin)}</textarea>
+    <span class="lab">히든넘버 합격자</span><div class="chips">${(S.hidden || []).map((h,i) => `<span class="chip">${h.no}번 · ${esc(resolve(h.id).nick)} <button class="lnk" data-rmh="${i}" aria-label="빼기">✕</button></span>`).join('') || '<span class="hint">없음</span>'}</div>
+    <div class="row"><button class="btn" id="reset">발표 기록 초기화</button><span class="hint">당첨자와 히든넘버 기록만 지웁니다. 감컴·원더독 명단과 뉴걸 정리는 남습니다.</span></div></div>
+  <div class="box"><h2>발표 이름이 바뀐 사람 <span class="hint">${renamed.length}명</span></h2>
+    <p class="hint">SOOP 닉네임과 댓글의 ‘방송국 이름’이 달라서 방송국 이름으로 발표합니다.</p>
+    <table><tr><th>번호</th><th>SOOP 닉네임</th><th>발표 이름</th></tr>${renamed.map(x => `<tr><td class="r">${x.no}</td><td>${esc(x.snick)}</td><td>${esc(x.nick)}</td></tr>`).join('') || '<tr><td colspan="3" class="hint">없음</td></tr>'}</table></div>
+  </div>`;
+  $('toStage').onclick = () => { location.hash = 'stage'; };
+  document.querySelectorAll('textarea[data-f]').forEach(t => { t.oninput = () => winInput(t); t.onblur = () => setTimeout(render, 0); });
+  $('a_upN').oninput = e => { S.upN = parseInt(e.target.value) || 0; save(); };
+  $('a_upN').onchange = () => render();
+  [['a_cap','cap'],['a_opN','opN']].forEach(([id,f]) => { $(id).oninput = e => { S[f] = parseInt(e.target.value) || 0; save(); }; $(id).onchange = () => render(); });
+  document.querySelectorAll('[data-ng]').forEach(c => c.onchange = () => { const s = new Set(S.ngOff || []); c.checked ? s.add(c.dataset.ng) : s.delete(c.dataset.ng); S.ngOff = [...s]; save(); render(); });
+  document.querySelectorAll('[data-rmh]').forEach(b => b.onclick = () => { S.hidden = S.hidden.filter((_,i) => i !== +b.dataset.rmh); save(); render(); });
+  $('reset').onclick = () => ask('핀볼·뉴걸 당첨자와 히든넘버 기록을 지울까요?', '초기화', () => { S.pinWin = ''; S.ngWin = ''; S.hidden = []; S.at = 0; st = 0; save(); render(); });
+  $('a_reload').onclick = () => { const m = $('a_url').value.match(/station\/([\w.-]+)\/post\/(\d+)/); if(!m){ loadMsg = '게시글 주소 형식이 아닙니다 (…/station/아이디/post/번호)'; render(); return; }
+    const changed = m[1] !== S.station || m[2] !== S.post; S.station = m[1]; S.post = m[2]; save(); if(changed){ DATA = {comments:[]}; index(); } askReload(); };
+  $('a_export').onclick = async () => { const code = 'SUNRISE:' + btoa(unescape(encodeURIComponent(JSON.stringify(Object.fromEntries(LISTS.map(k => [k, S[k]]))))));
+    try { await navigator.clipboard.writeText(code); $('a_codeMsg').textContent = '복사됨. 카톡 등에 붙여 넣어 보내세요.'; } catch(e){ $('a_code').value = code; $('a_code').select(); $('a_codeMsg').textContent = '아래 칸의 코드를 Ctrl+C로 복사하세요.'; } };
+  $('a_import').onclick = () => { try { const t = $('a_code').value.trim().replace(/^SUNRISE:/, ''); const o = JSON.parse(decodeURIComponent(escape(atob(t)))); LISTS.forEach(k => { if(k in o) S[k] = o[k]; }); save();
+      if(DATA.post !== S.post || DATA.station !== S.station){ DATA = {comments:[]}; index(); } render(); } catch(e){ $('a_codeMsg').textContent = '코드가 올바르지 않습니다.'; } };
+}
+let dlgDo = null;
+function ask(text, yes, fn){ $('dlgT').textContent = text; $('dlgY').textContent = yes; dlgDo = fn; $('dlg').classList.add('on'); }
+$('dlgN').onclick = () => $('dlg').classList.remove('on');
+$('dlgY').onclick = () => { $('dlg').classList.remove('on'); const f = dlgDo; dlgDo = null; if(f) f(); };
+function askReload(){
+  if(!DATA.comments.length) return loadComments();
+  ask('댓글을 지금 다시 불러올까요? 좋아요 수가 바뀌었으면 업순 순서도 바뀝니다.', '다시 불러오기', () => loadComments());
+}
+
+let ptr = false, pending = false;
+document.addEventListener('pointerdown', () => { ptr = true; }, true);
+document.addEventListener('pointerup', () => setTimeout(() => { ptr = false; if(pending){ pending = false; render(); } }, 0), true);
+function render(){
+  const a = document.activeElement;
+  if(a && a.tagName === 'TEXTAREA') return;   // 입력 중에는 다시 그리지 않음
+  if(ptr){ pending = true; return; }           // 버튼을 누르는 중이면 클릭이 끝난 뒤에
+  C = compute();
+  location.hash === '#admin' && OWNER ? drawAdmin() : drawStage();
+}
+window.addEventListener('hashchange', render);
+const badge = document.createElement('div');
+badge.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:99;font:600 12px sans-serif;padding:5px 10px;border-radius:99px;background:#0008;color:#fff';
+document.body.appendChild(badge);
+function setSync(ok){ syncOk = ok; badge.textContent = ok ? '● 동기화 연결됨' : '● 동기화 끊김 · 다시 연결 중'; badge.style.color = ok ? '#7CFC9A' : '#FF8A80';
+  badge.style.display = location.hash === '#admin' || !ok ? '' : 'none'; }
+window.addEventListener('hashchange', () => setSync(syncOk));
+function applyS(v){ if(!v || v._by === ME) return; const {_by, _t, ...rest} = v; S = {...DEF, ...rest}; try { localStorage.setItem(LK, JSON.stringify(S)); } catch(e){} }
+function applyD(v){ if(!v || v._by === ME) return; const {_by, ...rest} = v; DATA = {...rest, comments: rest.comments || []}; try { localStorage.setItem(SK, JSON.stringify(DATA)); } catch(e){} index(); }
+function startSync(){
+  const es = new EventSource(`${DB}.json`);
+  let first = true;
+  const onEv = ev => { let m; try { m = JSON.parse(ev.data); } catch(e){ return; } if(!m) return;
+    setSync(true);
+    if(m.path === '/'){
+      const v = m.data || {};
+      if(first){ first = false;   // 처음 연결: DB가 비어 있으면 이 브라우저 내용을 올림
+        if(!v.s){ if(S.gam || S.wonder || S.pinWin || S.ngWin || (S.ngOff || []).length || (S.hidden || []).length) put('s', {...S, _by:ME, _t:Date.now()}); } else applyS({...v.s, _by:'init'});
+        if(!v.d){ if(DATA.comments.length) pushData(); } else applyD({...v.d, _by:'init'});
+      } else { applyS(v.s); applyD(v.d); }
+    } else if(m.path === '/s') applyS(m.data);
+    else if(m.path === '/d') applyD(m.data);
+    else return;
+    render(); };
+  es.addEventListener('put', onEv); es.addEventListener('patch', onEv);
+  es.onopen = () => setSync(true);
+  es.onerror = () => setSync(false);   // EventSource가 알아서 다시 연결
+}
+setSync(false); startSync();
+render();
+}
+</script>
+</body>
+</html>
