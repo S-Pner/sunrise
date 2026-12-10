@@ -93,6 +93,69 @@ mark{background:var(--gold);color:#2A1408;border-radius:3px;padding:0 2px}
 <body>
 <div id="app"></div>
 <div class="dlg" id="dlg"><div><p id="dlgT" style="margin:0"></p><div class="row"><button class="btn hot" id="dlgY">초기화</button><button class="btn" id="dlgN">취소</button></div></div></div>
+<script type="text/plain" id="missTpl"><!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>제3회 일출서버 · 미합격자 선별 시트</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#f6f4f0;color:#1d1b22}
+header{position:sticky;top:0;z-index:5;background:#1d1830;color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;box-shadow:0 2px 10px #0003}
+h1{font-size:18px;margin:0}.at{opacity:.7;font-size:13px}
+.cnt{margin-left:auto;font-weight:800;background:#ffb24a;color:#1d1830;border-radius:99px;padding:6px 14px;font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px;align-items:center;background:#fff;border-bottom:1px solid #e6e2da;position:sticky;top:56px;z-index:4}
+.bar input[type=search]{flex:1;min-width:180px;padding:8px 12px;border:1px solid #d8d3ca;border-radius:8px;font:inherit}
+.bar button{padding:7px 12px;border:1px solid #d8d3ca;background:#fff;border-radius:8px;font:inherit;font-size:13px;cursor:pointer}
+.bar button.on{background:#1d1830;color:#fff;border-color:#1d1830}
+main{max-width:1100px;margin:0 auto;padding:12px 16px 60px}
+.r{display:grid;grid-template-columns:34px 64px 190px 1fr;gap:14px;align-items:start;background:#fff;border:1px solid #e6e2da;border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.r.sel{border-color:#ff8a2b;background:#fff6ec;box-shadow:0 0 0 2px #ff8a2b55}
+.r input{width:22px;height:22px;margin-top:20px;accent-color:#ff8a2b;cursor:pointer}
+.av{width:64px;height:64px;border-radius:50%;background:#e9e4dc center/cover;display:grid;place-items:center;font-weight:800;color:#8a8070;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.nm{font-weight:800;font-size:16px;word-break:break-all}.mt{font-size:12px;color:#7a7368;margin-top:3px;word-break:break-all}
+.tg{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;margin:6px 4px 0 0;background:#f1ede6}
+.tg.lk{background:#ffe9d2;color:#b25a00}.tg.ng{background:#ffe0ef;color:#b0236b}
+.tx{font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:#333}
+.empty{text-align:center;color:#888;padding:40px}
+@media (max-width:700px){.r{grid-template-columns:30px 52px 1fr}.av{width:52px;height:52px}.tx{grid-column:1/-1}}
+@media print{header,.bar{position:static}.r{break-inside:avoid}}
+</style></head><body>
+<header><h1>제3회 일출서버 · 미합격자 선별 시트</h1><span class="at" id="at"></span><span class="cnt" id="cnt"></span></header>
+<div class="bar">
+  <input type="search" id="q" placeholder="이름·아이디·댓글 내용 검색">
+  <button data-sort="like" class="on">좋아요순</button><button data-sort="no">신청순</button>
+  <button id="fSel">선택한 사람만</button><button id="fNg">뉴걸만</button><button id="clr">선택 모두 해제</button>
+</div>
+<main id="list"></main>
+<script>
+const D = /*MISS*/;
+const KEY = 'sunrise-miss-' + D.at;
+let picked = new Set(); try { picked = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch(e){}
+let sort = 'like', onlySel = false, onlyNg = false;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify([...picked])); } catch(e){} };
+document.getElementById('at').textContent = (D.at ? D.at + ' 기준 · ' : '') + '미합격 ' + D.list.length + '명';
+function draw(){
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  let L = D.list.filter(x => (!onlySel || picked.has(x.id)) && (!onlyNg || x.ng) && (!q || (x.nick + ' ' + x.snick + ' ' + x.id + ' ' + x.text).toLowerCase().includes(q)));
+  L.sort(sort === 'like' ? (a, b) => b.like - a.like || a.no - b.no : (a, b) => a.no - b.no);
+  document.getElementById('cnt').textContent = '선택 ' + picked.size + '명' + (D.seats != null ? ' / 프리패스 ' + D.seats + '자리' : '');
+  document.getElementById('list').innerHTML = L.map(x => `<div class="r${picked.has(x.id) ? ' sel' : ''}" data-id="${esc(x.id)}">
+    <input type="checkbox" ${picked.has(x.id) ? 'checked' : ''} aria-label="${esc(x.nick)} 선택">
+    <div class="av">${esc([...x.nick][0] || '?')}${x.img ? `<img src="${esc(x.img)}" alt="" onerror="this.remove()">` : ''}</div>
+    <div><div class="nm">${esc(x.nick)}</div><div class="mt">${x.snick && x.snick !== x.nick ? esc(x.snick) + ' · ' : ''}${esc(x.id)}</div>
+      <span class="tg lk">좋아요 ${x.like}</span><span class="tg">댓글 ${x.no}번</span>${x.ng ? '<span class="tg ng">뉴걸</span>' : ''}</div>
+    <div class="tx">${esc(x.text)}</div></div>`).join('') || '<p class="empty">해당하는 사람이 없습니다.</p>';
+}
+document.getElementById('list').onclick = e => { const r = e.target.closest('.r'); if(!r) return; const id = r.dataset.id; picked.has(id) ? picked.delete(id) : picked.add(id); keep(); draw(); };
+document.getElementById('q').oninput = draw;
+document.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { sort = b.dataset.sort; document.querySelectorAll('[data-sort]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+document.getElementById('fSel').onclick = e => { onlySel = !onlySel; e.target.classList.toggle('on', onlySel); draw(); };
+document.getElementById('fNg').onclick = e => { onlyNg = !onlyNg; e.target.classList.toggle('on', onlyNg); draw(); };
+document.getElementById('clr').onclick = () => { if(confirm('선택을 모두 해제할까요?')){ picked.clear(); keep(); draw(); } };
+draw();
+</SCRIPT_END>
+</body></html>
+</script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -179,6 +242,18 @@ const find = raw => look.get(raw.trim().toLowerCase()) || lookN.get(norm(raw)) |
 const resolve = raw => { const x = find(raw); if(x) return {nick:x.nick, id:x.id, img:x.img, x}; const amb = prefixOf(raw); return {nick:raw, id:null, img:'', x:null, amb: amb.length > 1 ? amb : null}; };
 const keyOf = p => p.id ? 'id:' + p.id : 'nm:' + p.nick.toLowerCase();
 const isNg = x => x.text.includes('뉴걸');
+// 미합격자 선별 시트: 아직 합격 안 한 신청자의 프로필·댓글을 담은 HTML 파일 하나를 내려받음 (황원태가 체크하며 고르는 용도)
+function downloadMiss(){
+  const miss = people.filter(x => !C.sel.has('id:' + x.id)).map(x => ({no:x.no, nick:x.nick, snick:x.snick, id:x.id, like:x.like, img:x.img, text:x.text, ng:isNg(x)}));
+  const data = {at: DATA.fetchedKst || '', seats: C.hw, list: miss};
+  const tpl = $('missTpl').textContent.split('</SCRIPT_END>').join('</' + 'script>');
+  const html = tpl.replace('/*MISS*/', () => JSON.stringify(data).split('<').join('\\u003c'));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
+  a.download = '일출서버_미합격자_선별시트.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
 let C;
 function compute(){
   const sel = new Map();
@@ -209,7 +284,11 @@ function fromRoulette(text){
   const rows = text.split(/\r?\n/).map(l => l.split(String.fromCharCode(9))).filter(c => c.length >= 2 && !/^rank$/i.test(c[0].trim()));
   return rows.filter(c => (c[2] || '').indexOf('\u2606') >= 0).map(c => c[1].trim()).filter(Boolean).join(',');
 }
-const winInput = t => { const r = fromRoulette(t.value); if(r !== null){ t.value = r; } S[t.dataset.f] = t.value; save(); };
+// 붙여 넣은 내용은 어떤 형태든(룰렛 표 / 줄바꿈 / 쉼표) '이름,이름,이름'으로 정리
+const winInput = (t, e) => { const r = fromRoulette(t.value);
+  if(r !== null) t.value = r;
+  else if(e && e.inputType === 'insertFromPaste') t.value = t.value.split(new RegExp('[,' + String.fromCharCode(9, 10, 13) + ']+')).map(v => v.trim()).filter(Boolean).join(',');
+  S[t.dataset.f] = t.value; save(); };
 const clean = s => s.replace(/,/g,'，').replace(/\//g,'／').replace(/\*/g,'＊').replace(/\s+/g,' ').trim();
 const rUrl = list => ROULETTE + '?names=' + encodeURIComponent(list.map(x => clean(x.nick)).join(','));
 
@@ -249,8 +328,8 @@ function drawStage(){
     ${OWNER ? '<div class="row" style="justify-content:center"><input class="num" id="hnum" type="number" min="1" placeholder="번호"><button class="btn hot" id="hgo">확인</button></div>' : ''}
     <p class="msg" id="hmsg" aria-live="polite"></p><div id="hhit"></div>
     ${grid(C.hd.map(p => ({...p, sub: p.no + '번'})), true)}`;
-  if(cur.k === 'end') h = `<div class="sunball" style="width:min(28vw,150px)"></div><p class="kick">오늘 발표는 여기까지 · 황원태·운영자 프리패스는 일요일에</p><h2>남은 ${C.remain}자리를 포함한<br>전체 합격자는 일요일 게시물로 발표합니다</h2>
-    <div class="sum"><div><b>${C.gam.length}</b>감컴퍼니</div><div><b>${C.wd.length}</b>원더독</div><div><b>${C.up.length}</b>업순</div><div><b>${C.pinW.length}</b>핀볼</div><div><b>${C.ngW.length}</b>뉴걸 핀볼</div><div><b>${C.hd.length}</b>히든넘버</div><div><b>${C.total}</b>지금까지 합격</div></div>`;
+  if(cur.k === 'end') h = `<div class="sunball" style="width:min(28vw,150px)"></div><p class="kick">오늘 발표는 여기까지</p><h2>프리패스를 포함한 합격자 발표는<br>내일 추후 공지 드리겠습니다</h2><p class="sub" style="font-size:22px;font-weight:700;color:var(--ink,#fff)">감사합니다.</p>
+    ${OWNER ? `<button class="lnk" id="dlMiss" style="margin-top:28px;font-size:12px;opacity:.7">미합격자 리스트 다운받기 (${people.length - C.total}명)</button>` : ''}`;
   const label = {intro:'시작', gam:'감컴퍼니', wd:'원더독', up:'업순', pin:'핀볼', ng:'뉴걸 핀볼', hd:'히든넘버', end:'마무리'}[cur.k];
   $('app').innerHTML = `<div class="stage"><div class="top"><span class="t">제3회 일출서버 합격자 발표</span>${DATA.comments.length ? `<span class="badge">${esc(DATA.fetchedKst)} 기준</span>` : ''}<div class="dots">${s.map((_,i) => `<i class="${i === st ? 'on' : i < st ? 'done' : ''}"></i>`).join('')}</div>${OWNER ? '<button class="lnk" id="toAdmin">관리자</button>' : ''}</div>
   <div class="main">${h}</div>
@@ -263,13 +342,14 @@ function bindStage(cur){
   if($('start')) $('start').onclick = () => go(1);
   if($('load')) $('load').onclick = () => loadComments();
   if($('reload')) $('reload').onclick = askReload;
+  if($('dlMiss')) $('dlMiss').onclick = downloadMiss;
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
     const pool = b.dataset.copy === 'pinWin' ? C.pinPool : C.ngPool;
     const t = pool.map(x => clean(x.nick)).join(',');
     try { await navigator.clipboard.writeText(t); b.textContent = '복사됨'; } catch(e){ b.textContent = '복사 실패'; }
     setTimeout(() => b.textContent = '쉼표로 복사', 1500);
   });
-  document.querySelectorAll('textarea[data-f]').forEach(t => t.oninput = () => winInput(t));
+  document.querySelectorAll('textarea[data-f]').forEach(t => t.oninput = e => winInput(t, e));
   document.querySelectorAll('textarea[data-f]').forEach(t => t.onblur = () => setTimeout(render, 0));
   document.querySelectorAll('[data-reveal]').forEach(b => b.onclick = () => { document.activeElement?.blur(); setTimeout(render, 0); });
   if(cur.k === 'hd'){
@@ -345,7 +425,7 @@ function drawAdmin(){
     <table><tr><th>번호</th><th>SOOP 닉네임</th><th>발표 이름</th></tr>${renamed.map(x => `<tr><td class="r">${x.no}</td><td>${esc(x.snick)}</td><td>${esc(x.nick)}</td></tr>`).join('') || '<tr><td colspan="3" class="hint">없음</td></tr>'}</table></div>
   </div>`;
   $('toStage').onclick = () => { location.hash = 'stage'; };
-  document.querySelectorAll('textarea[data-f]').forEach(t => { t.oninput = () => winInput(t); t.onblur = () => setTimeout(render, 0); });
+  document.querySelectorAll('textarea[data-f]').forEach(t => { t.oninput = e => winInput(t, e); t.onblur = () => setTimeout(render, 0); });
   $('a_upN').oninput = e => { S.upN = parseInt(e.target.value) || 0; save(); };
   $('a_upN').onchange = () => render();
   [['a_cap','cap'],['a_opN','opN']].forEach(([id,f]) => { $(id).oninput = e => { S[f] = parseInt(e.target.value) || 0; save(); }; $(id).onchange = () => render(); });
