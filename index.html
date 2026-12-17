@@ -215,7 +215,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PER = 25, ROULETTE = 'https://lazygyu.github.io/roulette/';
 // 기본 게시글: 제3회 일출서버 모집글 (관리자 화면에서 바꿀 수 있음)
-const DEF = {station:'hwt1014', post:'214277179', at:0, gam:'', wonder:'', upN:50, opN:6, cap:130, ngOff:[], pinWin:'', ngWin:'', hidden:[], gagOn:true, gagTarget:'아뚱', gagThief:'연또', gagCry:'황원태', gagLine:'내 얼굴 보고 새해 시작한다며…ㅠㅠ'};
+const DEF = {station:'hwt1014', post:'214277179', at:0, gam:'', wonder:'', upN:50, opN:6, cap:130, ngOff:[], pinWin:'', ngWin:'', hidden:[], gagOn:true, gagTarget:'아뚱', gagThief:'연또', gagCry:'황원태', gagLine:'내 얼굴 보고 새해 시작한다며…ㅠㅠ', sfxOn:true};
 const LK = 'sunrise-announce-v3', SK = 'sunrise-snapshot-v3';
 const LISTS = ['station', 'post', 'gam', 'wonder', 'upN', 'ngOff', 'opN', 'cap'];
 let S = {...DEF};
@@ -357,6 +357,64 @@ const GAG_IMG = {cry:'data:image/webp;base64,UklGRhQkAABXRUJQVlA4WAoAAAAQAAAAAwE
 // ---------- 감컴 깜짝 연출 ----------
 // 감컴퍼니 화면에 들어오면: 황원태 캐릭터가 아래에서 등장 → 연또 캐릭터가 달려와 아뚱 심볼을 머리 위로 들고 도망 → 황원태가 운다.
 // 화면을 다시 그릴 때(동기화 등)는 연출을 반복하지 않고 끝난 상태(빈자리 + 우는 황원태)로 보여 준다.
+// ---------- 8비트 효과음 (브라우저에서 직접 합성 · 원곡 사용 없음, 직접 만든 짧은 소리) ----------
+const SFX = (() => {
+  let ctx = null, master = null;
+  const ac = () => {
+    if(!ctx){ ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = .9; master.connect(ctx.destination); }
+    if(ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  };
+  const on = () => S.sfxOn !== false;
+  const N = n => 440 * Math.pow(2, (n - 69) / 12);   // 미디 번호 → 주파수
+  // 네모파 한 음: 시작 시각(초 뒤), 길이, 볼륨, 끝 음으로 미끄러짐(선택)
+  function tone(freq, at, dur, {type = 'square', vol = .07, slide = 0, vib = 0} = {}){
+    const c = ac(), t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if(slide) o.frequency.linearRampToValueAtTime(slide, t + dur);
+    if(vib){ const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 6; lg.gain.value = vib; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + .05); }
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008);
+    g.gain.setValueAtTime(vol, t + Math.max(.01, dur - .03)); g.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .02);
+  }
+  function noise(at, dur, vol = .05, hp = 800){
+    const c = ac(), t = c.currentTime + at, len = Math.ceil(c.sampleRate * dur), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+    for(let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = b; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol;
+    s.connect(f); f.connect(g); g.connect(master); s.start(t);
+  }
+  let blipN = 0;
+  return {
+    unlock(){ if(on()) ac(); },
+    // 대화창 글자: 짧은 '삑' (두 높이를 번갈아)
+    blip(){ if(!on()) return; tone(blipN++ % 2 ? N(84) : N(81), 0, .035, {vol: .045}); },
+    // '어라!?': 깜짝 두 음
+    huh(){ if(!on()) return; tone(N(76), 0, .08); tone(N(83), .09, .16); },
+    // '상태가……!': 점점 올라가며 빨라지는 반짝임 (약 2.3초)
+    evo(){ if(!on()) return;
+      const roots = [60, 62, 64, 65, 67, 69, 71, 72]; let at = 0;
+      roots.forEach((r, k) => { const step = .095 - k * .007; [0, 4, 7, 12].forEach(iv => { tone(N(r + iv + 12), at, step * .9, {vol: .05}); at += step; }); });
+      tone(N(48), 0, at, {type: 'triangle', vol: .09, slide: N(60)});
+      tone(N(96), at, .35, {vol: .05}); noise(at, .25, .03, 4000);
+    },
+    // '야생의 ○○가 나타났다!': 내려가는 경보음 + 쿵
+    encounter(){ if(!on()) return;
+      [79, 78, 77, 76, 79, 78, 77, 76].forEach((n, k) => tone(N(n), k * .06, .055, {type: 'sawtooth', vol: .05}));
+      tone(N(43), .5, .3, {type: 'square', vol: .09, slide: N(31)}); noise(.5, .18, .06, 300);
+      [67, 70, 74].forEach((n, k) => tone(N(n), .85 + k * .11, .1, {vol: .06}));
+    },
+    // 도망: 다다다닥 발소리 (약 1.6초)
+    run(){ if(!on()) return; for(let k = 0; k < 13; k++){ noise(k * .12, .05, .07, 1200); tone(k % 2 ? 150 : 120, k * .12, .04, {vol: .05}); } },
+    // 들어 올리기: 뿅
+    lift(){ if(!on()) return; tone(N(72), 0, .12, {slide: N(96), vol: .06}); },
+    // 눈물: 뿌우~ 뿌우~ 처지는 소리
+    sad(){ if(!on()) return;
+      [[67, 0, .45], [66, .5, .45], [65, 1, .45], [64, 1.5, 1.1]].forEach(([n, at, d]) => tone(N(n - 12), at, d, {type: 'triangle', vol: .14, vib: 7, slide: N(n - 12.6)}));
+      [[67, 0, .45], [66, .5, .45], [65, 1, .45], [64, 1.5, 1.1]].forEach(([n, at, d]) => tone(N(n), at, d, {type: 'square', vol: .03, vib: 10}));
+    },
+  };
+})();
 let gagDone = false, gagTok = 0;
 const hasBatchim = s => { const c = String(s).trim().slice(-1).charCodeAt(0); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 > 0; };
 const jo = (s, a, b) => s + (hasBatchim(s) ? a : b);
@@ -401,7 +459,7 @@ function gagTalk(layer, text){
   let box = layer.querySelector('.pkm');
   if(!box){ box = document.createElement('div'); box.className = 'pkm'; layer.appendChild(box); }
   box.innerHTML = '<span></span><i>▼</i>'; const sp = box.firstChild; let k = 0; const tok = gagTok;
-  const tick = () => { if(tok !== gagTok) return; sp.textContent = text.slice(0, ++k); if(k < text.length) setTimeout(tick, 55); };
+  const tick = () => { if(tok !== gagTok) return; sp.textContent = text.slice(0, ++k); if(!/[\s.…,!?~]/.test(text[k-1])) SFX.blip(); if(k < text.length) setTimeout(tick, 55); };
   tick(); box.classList.add('on');
 }
 // 감컴 화면에서 '다음'을 누르면 넘어가지 않고 연출부터: 어라!? → 상태가…! → 야생의 연또 → 납치 → 눈물
@@ -416,11 +474,12 @@ function gagPlay(){
   const cr = gagCrier(layer); gagPos(cr, 24, H + 40, 0);
   const th = gagChr(layer, thName, GAG_IMG.thief, '#8E96A3', true, 'dress'); gagPos(th, W + 60, H * .28, 0);
   let x = 0, y = 0, cl = null, cx = 0, cy = 0;
+  SFX.unlock(); SFX.huh();
   gagTalk(layer, '……어라!?');
-  T(1500, () => gagTalk(layer, `${tName}의 상태가……!`));
+  T(1500, () => { gagTalk(layer, `${tName}의 상태가……!`); SFX.evo(); });
   T(3300, () => { gagPos(cr, 24, H - 300, 700, 'cubic-bezier(.2,1.4,.4,1)'); gagSay(cr, `어…? ${tName} 왜 그래…?`, 'rs'); });
   T(3900, () => {
-    gagTalk(layer, `앗! 야생의 ${jo(thName, '이', '가')} 나타났다!`);
+    gagTalk(layer, `앗! 야생의 ${jo(thName, '이', '가')} 나타났다!`); SFX.encounter();
     const r = hl0.getBoundingClientRect();
     x = Math.min(W - 170, r.right + 4); y = r.top + r.height / 2 - 120;
     th.classList.add('run'); gagPos(th, x, y, 1100); gagSay(th, '잠까아안~!!', x > W / 2 ? 'ls' : 'rs');
@@ -433,14 +492,14 @@ function gagPlay(){
     layer.appendChild(cl); gagPos(cl, r.left, r.top, 0); t.fig.classList.add('ghost');
     gagSay(cr, '어…? 어어…??', 'rs');
   });
-  T(5700, () => { th.classList.add('carry'); cx = x + 75 - cl.offsetWidth / 2; cy = y - cl.offsetHeight + 8; gagPos(cl, cx, cy, 450, 'cubic-bezier(.2,1.4,.4,1)'); });
+  T(5700, () => { SFX.lift(); th.classList.add('carry'); cx = x + 75 - cl.offsetWidth / 2; cy = y - cl.offsetHeight + 8; gagPos(cl, cx, cy, 450, 'cubic-bezier(.2,1.4,.4,1)'); });
   T(6900, () => {
-    th.classList.add('run'); gagSay(th, `가자 ${tName}!! 🏃‍♀️`, 'rs');
+    th.classList.add('run'); gagSay(th, `가자 ${tName}!! 🏃‍♀️`, 'rs'); SFX.run();
     gagTalk(layer, `${jo(tName, '은', '는')} ${jo(thName, '과', '와')} 함께 사라졌다……!`);
     const dx = -(x + 420);
     gagPos(th, x + dx, y - 60, 1700, 'cubic-bezier(.5,0,.9,.6)'); gagPos(cl, cx + dx, cy - 60, 1700, 'cubic-bezier(.5,0,.9,.6)');
   });
-  T(7500, () => { cr.classList.add('cry'); gagSay(cr, `${tName}!… ${S.gagLine || '내 얼굴 보고 새해 시작한다며…ㅠㅠ'}`, 'rs'); });
+  T(7500, () => { SFX.sad(); cr.classList.add('cry'); gagSay(cr, `${tName}!… ${S.gagLine || '내 얼굴 보고 새해 시작한다며…ㅠㅠ'}`, 'rs'); });
   T(8800, () => { gagDone = true; gagPlaying = false; gagAfter(t); th.remove(); if(cl) cl.remove(); });
   T(10500, () => { const b = layer.querySelector('.pkm'); if(b) b.classList.remove('on'); });
   return true;
@@ -559,6 +618,7 @@ function drawAdmin(){
     <div class="chips">${chipsFor('gam','감컴퍼니')}</div></div>
   <div class="box"><h2>감컴 깜짝 연출 <span class="hint">${S.gagOn === false ? '꺼짐' : (C.gam.some(q => q.id === resolve(S.gagTarget || '').id) ? '켜짐 · 감컴 명단에서 찾음' : '켜짐 · <b class="bad">감컴 명단에 없어서 안 나옴</b>')}</span></h2>
     <div class="row"><label class="lab"><input type="checkbox" id="g_on" ${S.gagOn === false ? '' : 'checked'}> 켜기</label>
+      <label class="lab"><input type="checkbox" id="g_sfx" ${S.sfxOn === false ? '' : 'checked'}> 효과음</label>
       <label class="lab" for="g_tg">납치당할 사람</label><input id="g_tg" value="${esc(S.gagTarget)}" style="width:120px">
       <label class="lab" for="g_th">납치범 이름</label><input id="g_th" value="${esc(S.gagThief)}" style="width:110px">
       <label class="lab" for="g_ln">우는 대사</label><input id="g_ln" value="${esc(S.gagLine)}" style="width:280px"></div>
@@ -583,6 +643,7 @@ function drawAdmin(){
   </div>`;
   $('toStage').onclick = () => { location.hash = 'stage'; };
   $('g_on').onchange = e => { S.gagOn = e.target.checked; save(); render(); };
+  $('g_sfx').onchange = e => { S.sfxOn = e.target.checked; save(); render(); };
   [['g_tg','gagTarget'],['g_th','gagThief'],['g_ln','gagLine']].forEach(([id,f]) => { $(id).oninput = e => { S[f] = e.target.value; save(); }; $(id).onchange = () => render(); });
   document.querySelectorAll('textarea[data-f]').forEach(t => { t.oninput = e => winInput(t, e); t.onblur = () => setTimeout(render, 0); });
   $('a_upN').oninput = e => { S.upN = parseInt(e.target.value) || 0; save(); };
