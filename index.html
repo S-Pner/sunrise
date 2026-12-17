@@ -324,8 +324,12 @@ function compute(){
   const ngPool = ngAll.filter(x => !off.has(x.id) && !sel.has('id:' + x.id));
   const ngW = take('뉴걸 핀볼', names(S.ngWin).map(resolve));
   const hd = take('히든넘버', (S.hidden || []).map(h => resolve(h.id)).map((p,i) => ({...p, no:S.hidden[i].no})));
-  const cap = parseInt(S.cap) || 130, opN = Math.max(0, parseInt(S.opN) || 0), remain = Math.max(0, cap - sel.size);
-  return {cap, opN, remain, hw: remain - opN, gam, sel, wd, up, pinPool, pinW, ngAll, ngPool, ngW, hd, n, total: sel.size};
+  // 깜짝 연출로 납치되는 사람(아뚱)은 감컴 화면에는 나오지만 합격 인원에서는 빠짐 → 황원태 프리패스 자리가 1 늘어남
+  const kp = S.gagOn !== false ? resolve(S.gagTarget || '') : null;
+  const kid = kp && kp.x && gam.some(p => p.id === kp.id) ? kp.x : null;
+  const total = sel.size - (kid ? 1 : 0);
+  const cap = parseInt(S.cap) || 130, opN = Math.max(0, parseInt(S.opN) || 0), remain = Math.max(0, cap - total);
+  return {cap, opN, remain, hw: remain - opN, gam, gamN: gam.length - (kid ? 1 : 0), kid, sel, wd, up, pinPool, pinW, ngAll, ngPool, ngW, hd, n, total};
 }
 
 // ---------- 그리기 ----------
@@ -365,6 +369,10 @@ const SFX = (() => {
     if(ctx.state === 'suspended') ctx.resume();
     return ctx;
   };
+  try { if(navigator.audioSession) navigator.audioSession.type = 'playback'; } catch(e){}
+  const wake = () => { if(S.sfxOn === false) return; const c = ac(); const b = c.createBuffer(1, 1, 22050), src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.start(0); };
+  document.addEventListener('pointerdown', wake, {once:true, capture:true});
+  document.addEventListener('keydown', wake, {once:true, capture:true});
   const on = () => S.sfxOn !== false;
   const N = n => 440 * Math.pow(2, (n - 69) / 12);   // 미디 번호 → 주파수
   // 네모파 한 음: 시작 시각(초 뒤), 길이, 볼륨, 끝 음으로 미끄러짐(선택)
@@ -439,6 +447,8 @@ function gagPos(el, x, y, ms, ease){ el.style.transition = ms ? `transform ${ms}
 function gagSay(el, text, side){ const b = el.querySelector('.bub'); b.className = 'bub' + (side ? ' ' + side : ''); b.textContent = text; void b.offsetWidth; b.classList.add('on'); }
 function gagAfter(t){
   t.fig.classList.add('ghost');
+  const h2 = document.querySelector('.main h2');
+  if(h2 && !h2.dataset.kid){ h2.dataset.kid = '1'; h2.innerHTML = `감컴퍼니 프리패스 <s style="opacity:.45">${C.gam.length}명</s> ${C.gamN}명`; }
   const cap = t.fig.querySelector('figcaption');
   if(cap && !cap.querySelector('.gone')) cap.insertAdjacentHTML('beforeend', `<small class="gone">${esc(S.gagThief || '연또')}랑 일출 보러 감 🌅</small>`);
 }
@@ -533,7 +543,7 @@ function drawStage(){
     <p class="msg" id="hmsg" aria-live="polite"></p><div id="hhit"></div>
     ${grid(C.hd.map(p => ({...p, sub: p.no + '번'})), true)}`;
   if(cur.k === 'end') h = `<div class="sunball" style="width:min(28vw,150px)"></div><p class="kick">오늘 발표는 여기까지</p><h2>프리패스를 포함한 합격자 발표는<br>내일 추후 공지 드리겠습니다</h2><p class="sub" style="font-size:22px;font-weight:700;color:var(--ink,#fff)">감사합니다.</p>
-    ${OWNER ? `<button class="lnk" id="dlMiss" style="margin-top:28px;font-size:12px;opacity:.7">미합격자 리스트 다운받기 (${people.length - C.total}명)</button>` : ''}`;
+    ${OWNER ? `<button class="lnk" id="dlMiss" style="margin-top:28px;font-size:12px;opacity:.7">미합격자 리스트 다운받기 (${people.filter(x => !C.sel.has('id:' + x.id)).length}명)</button>` : ''}`;
   const label = {intro:'시작', gam:'감컴퍼니', wd:'원더독', up:'업순', pin:'핀볼', ng:'뉴걸 핀볼', hd:'히든넘버', end:'마무리'}[cur.k];
   $('app').innerHTML = `<div class="stage"><div class="top"><span class="t">제3회 일출서버 합격자 발표</span>${DATA.comments.length ? `<span class="badge">${esc(DATA.fetchedKst)} 기준</span>` : ''}<div class="dots">${s.map((_,i) => `<i class="${i === st ? 'on' : i < st ? 'done' : ''}"></i>`).join('')}</div>${OWNER ? '<button class="lnk" id="toAdmin">관리자</button>' : ''}</div>
   <div class="main">${h}</div>
@@ -610,10 +620,10 @@ function drawAdmin(){
     <textarea id="a_code" placeholder="받은 설정 코드를 여기에 붙여 넣기"></textarea>
     <div class="row"><button class="btn gold" id="a_import">적용</button><span class="hint" id="a_codeMsg"></span></div></div>
   <div class="box"><h2>인원 계산 · 황원태 프리패스 <span style="color:var(--gold)">${C.hw}자리</span></h2>
-    <div class="sum" style="justify-content:flex-start"><div><b>${C.gam.length}</b>감컴퍼니</div><div><b>${C.wd.length}</b>원더독</div><div><b>${C.up.length}</b>업순</div><div><b>${C.pinW.length + C.ngW.length + C.hd.length}</b>핀볼·뉴걸·히든</div><div><b>${C.opN}</b>운영자</div><div><b>${C.hw}</b>황원태 프리패스</div></div>
+    <div class="sum" style="justify-content:flex-start"><div><b>${C.gamN}</b>감컴퍼니${C.kid ? ' (납치 1명 제외)' : ''}</div><div><b>${C.wd.length}</b>원더독</div><div><b>${C.up.length}</b>업순</div><div><b>${C.pinW.length + C.ngW.length + C.hd.length}</b>핀볼·뉴걸·히든</div><div><b>${C.opN}</b>운영자</div><div><b>${C.hw}</b>황원태 프리패스</div></div>
     <div class="row"><label class="lab" for="a_cap">전체 인원</label><input type="number" id="a_cap" min="1" value="${esc(C.cap)}" style="width:100px"><label class="lab" for="a_opN">운영자 자리</label><input type="number" id="a_opN" min="0" value="${esc(C.opN)}" style="width:90px"></div>
     <p class="hint">황원태 프리패스 = 전체 ${C.cap} − 지금까지 합격 ${C.total} − 운영자 ${C.opN}. 감컴·원더독 인원과 핀볼·뉴걸·히든 당첨이 정해질수록 자동으로 바뀝니다.</p></div>
-  <div class="box"><h2>1. 감컴퍼니 프리패스 <span class="hint">${C.gam.length}명 합격</span></h2>
+  <div class="box"><h2>1. 감컴퍼니 프리패스 <span class="hint">${C.gamN}명 합격${C.kid ? ` · ${esc((S.gagTarget || C.kid.nick).trim())}${hasBatchim((S.gagTarget || C.kid.nick).trim()) ? '은' : '는'} 깜짝 연출로 납치되어 인원에서 제외 (연출을 끄면 다시 포함)` : ''}</span></h2>
     <textarea id="a_gam" data-f="gam" placeholder="닉네임이나 아이디를 쉼표 또는 줄바꿈으로 (특수문자는 빼고 써도 됩니다)" style="min-height:90px">${esc(S.gam)}</textarea>
     <div class="chips">${chipsFor('gam','감컴퍼니')}</div></div>
   <div class="box"><h2>감컴 깜짝 연출 <span class="hint">${S.gagOn === false ? '꺼짐' : (C.gam.some(q => q.id === resolve(S.gagTarget || '').id) ? '켜짐 · 감컴 명단에서 찾음' : '켜짐 · <b class="bad">감컴 명단에 없어서 안 나옴</b>')}</span></h2>
