@@ -22,7 +22,7 @@ button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:
 .go{display:inline-flex;align-items:center;color:var(--hot);text-decoration:none;font-size:15px;white-space:nowrap}
 .tx{grid-column:3/-1;margin:0;font-size:14.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tx.full{display:block}
 .mo{grid-column:3/-1;justify-self:start;border:0;background:none;color:var(--hot);padding:0;min-height:36px;font-size:14px}
-#foot{position:fixed;left:0;right:0;bottom:0;background:var(--deep);color:#fff1e2;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px))}#foot .in{display:flex;gap:8px;align-items:center}#num{flex:1;font-size:15px;line-height:1.3}#num b{font:400 24px/1 Jua,sans-serif;display:block}
+#foot{position:fixed;left:0;right:0;bottom:0;background:var(--deep);color:#fff1e2;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px))}#clr{max-width:128px;font-size:14.5px;line-height:1.25}#foot .in{display:flex;gap:8px;align-items:center}#num{flex:1;font-size:15px;line-height:1.3}#num b{font:400 24px/1 Jua,sans-serif;display:block}
 dialog{border:0;border-radius:16px;padding:20px;width:min(560px,calc(100vw - 24px));max-height:88vh;overflow:auto;color:var(--ink)}dialog::backdrop{background:#1c1030b3}h2{font:400 24px/1.2 Jua,sans-serif;margin:0 0 10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.chips span{background:var(--soft);border-radius:8px;padding:3px 9px;font-size:14.5px}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.row button{flex:1 1 130px}#who{width:100%;margin-top:4px}.bad{color:#a3123a;font-weight:600}
 .sub{border:1px solid var(--line);border-radius:14px;padding:16px;margin:16px 0}.sub.new{border:2px solid var(--hot)}.sub p{margin:0 0 6px}.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0}.gr a{display:flex;gap:10px;align-items:center;color:inherit;text-decoration:none;font-size:15px}.gr .fc{width:48px;height:48px;flex:none}
@@ -33,7 +33,7 @@ dialog{border:0;border-radius:16px;padding:20px;width:min(560px,calc(100vw - 24p
 <select id="ord" aria-label="정렬"><option value="l-1">좋아요 많은 순</option><option value="l1">좋아요 적은 순</option><option value="n1">이름 가나다순</option><option value="n-1">이름 거꾸로</option><option value="c1">댓글 먼저 쓴 순</option><option value="c-1">댓글 늦게 쓴 순</option></select>
 <select id="g" aria-label="뉴걸"><option value="">전체</option><option value="1">뉴걸만</option><option value="0">뉴걸 빼고</option></select><button id="only" aria-pressed="false">고른 사람만</button></div></div>
 <div class="in"><p id="cnt" aria-live="polite"></p><ul id="list"></ul></div>
-<div id="foot"><div class="in"><div id="num" aria-live="polite"></div><button id="clr">모두 풀기</button><button id="send" class="p" disabled>전송</button></div></div>
+<div id="foot"><div class="in"><div id="num" aria-live="polite"></div><button id="clr">선택 초기화</button><button id="send" class="p" disabled>전송</button></div></div>
 </main>
 <main id="vRes" class="in" hidden><div id="res"></div></main>
 <dialog id="dlg"><div id="ask"><h2 id="dh"></h2><label>보내는 사람<input id="who" maxlength="20" value="황원태"></label><div class="chips" id="dl"></div><p id="err" class="bad" hidden></p><div class="row"><button id="no">더 고르기</button><button id="cp" hidden>이름 복사</button><button id="yes" class="p">보내기</button></div></div>
@@ -150,7 +150,7 @@ $('list').addEventListener('click',e=>{const li=e.target.closest('li');if(!li||e
   ids.has(id)?ids.delete(id):ids.add(id);c.checked=ids.has(id);li.classList.toggle('on',ids.has(id));save();num()});
 for(const i of['q','ord','g']){$(i).value=U[i];$(i).addEventListener('input',e=>{U[i]=e.target.value;save();draw()})}
 $('only').onclick=()=>{U.only=!U.only;save();draw()};
-let sure=0;$('clr').onclick=()=>{const b=$('clr');if(!sure){b.textContent='정말 풀기';sure=setTimeout(()=>{sure=0;b.textContent='모두 풀기'},3000);return}clearTimeout(sure);sure=0;b.textContent='모두 풀기';ids.clear();save();draw()};
+let sure=0;$('clr').onclick=()=>{const b=$('clr');if(!sure){b.textContent='한 번 더 누르면 초기화';sure=setTimeout(()=>{sure=0;b.textContent='선택 초기화'},3000);return}clearTimeout(sure);sure=0;b.textContent='선택 초기화';ids.clear();save();draw()};
 const copy=async(t,b)=>{const o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='복사했어요'}catch(e){b.textContent='복사가 막혔어요'}setTimeout(()=>b.textContent=o,1800)};
 $('send').onclick=()=>{const c=chosen();$('dh').textContent=`이 ${c.length}명으로 보낼까요?`;$('dl').innerHTML=c.map(x=>`<span>${esc(x.nick)}</span>`).join('');$('ask').hidden=false;$('done').hidden=true;$('err').hidden=true;$('cp').hidden=true;$('yes').disabled=false;$('dlg').showModal()};
 $('no').onclick=$('ok').onclick=()=>$('dlg').close();$('cp').onclick=e=>copy(chosen().map(paste).join(', '),e.target);
